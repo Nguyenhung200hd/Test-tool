@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>MD5 Analyzer Hacker LV MAX</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root{
+  --bg:#05050a;
+  --panel:#0b0f1a;
+  --neon:#00ffcc;
+  --neon2:#8a7cff;
+  --danger:#f55;
+  --ok:#0f8;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:Consolas,monospace;background:var(--bg);color:var(--neon);}
+header{position:relative;padding:10px;text-align:center;border-bottom:1px solid var(--neon2);background:linear-gradient(90deg,#000,#060a1a,#000);}
+#hamburger{position:absolute;right:12px;top:8px;cursor:pointer;text-align:right;user-select:none;z-index:1001;}
+.dash{font-size:26px;line-height:14px;color:#0f0;font-weight:bold;}
+.menu{
+  position:fixed;top:0;right:-220px;width:200px;height:100%;background:var(--panel);
+  border-left:1px solid var(--neon);padding:15px;transition:right 0.25s ease;z-index:1000;
+}
+.menu.show{right:0;}
+.menu-item{width:100%;margin:6px 0;padding:8px;background:#000;color:var(--neon);border:1px solid var(--neon);cursor:pointer;font-family:Consolas,monospace;}
+.menu-item:hover{background:var(--neon);color:#000;}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:none;z-index:999;}
+#overlay.show{display:block;}
+.box{max-width:500px;margin:10px auto;padding:10px;border:1px solid var(--neon);}
+input,button{width:100%;padding:6px;margin:3px 0;background:#000;color:var(--neon);border:1px solid var(--neon);}
+button:hover{background:var(--neon);color:#000;cursor:pointer;}
+.log{font-size:12px;max-height:250px;overflow:auto;border-top:1px solid var(--neon);margin-top:5px;padding-top:5px;}
+.tai{color:var(--ok);font-weight:bold;}
+.xiu{color:var(--danger);font-weight:bold;}
+.hidden{display:none;}
+#resultText{font-weight:bold;margin-top:5px;}
+</style>
+</head>
+<body>
+
+<header>
+MD5 Hacker Dashboard
+<div id="hamburger">
+  <div class="dash">-</div>
+  <div class="dash">-</div>
+  <div class="dash">-</div>
+</div>
+</header>
+
+<div id="menuBox" class="menu">
+  <div class="menu-item" onclick="showAnalyze()">Phân tích MD5</div>
+  <div class="menu-item" onclick="showHistory()">Lịch sử kết quả</div>
+  <div class="menu-item admin-only" onclick="showAdmin()">Admin Dashboard</div>
+  <div class="menu-item" onclick="logout()">Đăng xuất</div>
+</div>
+<div id="overlay"></div>
+
+<!-- LOGIN -->
+<div class="box" id="loginBox">
+<h4>Login</h4>
+<input id="lu" placeholder="Username">
+<input id="lp" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<button id="registerBtnSmall" onclick="showRegister()">Đăng ký</button>
+<div id="registerBox" class="hidden">
+<h4>Đăng ký</h4>
+<input id="ru" placeholder="Username mới">
+<input id="rp" type="password" placeholder="Password">
+<button onclick="register()">Tạo tài khoản</button>
+</div>
+</div>
+
+<!-- ANALYZE -->
+<div class="box hidden" id="analyzeBox">
+<h4>Phân tích MD5</h4>
+<input id="md5" placeholder="Nhập MD5 32 ký tự">
+<button onclick="analyze()">Phân tích</button>
+<div id="resultText"></div>
+</div>
+
+<!-- HISTORY -->
+<div class="box hidden" id="historyBox">
+<h4>Lịch sử kết quả</h4>
+<div class="log" id="history"></div>
+</div>
+
+<!-- ADMIN -->
+<div class="box hidden" id="adminBox">
+<h4>Admin Dashboard</h4>
+<h5>Quản lý user</h5>
+<div id="userList" class="log"></div>
+<h5>Thống kê MD5</h5>
+<div class="log" id="statsBox"></div>
+<h5>Log hệ thống</h5>
+<div id="adminLog" class="log"></div>
+</div>
+
+<script>
+/* ===== DATA ===== */
+let users=JSON.parse(localStorage.getItem("users")||"[]");
+if(!users.find(u=>u.u==="admin")) users.push({u:"admin",p:"admin123",role:"admin",ok:true});
+let logs=JSON.parse(localStorage.getItem("logs")||"[]");
+let cur=null;
+
+/* ===== MENU ===== */
+const burger = document.getElementById("hamburger");
+const menu = document.getElementById("menuBox");
+const overlay = document.getElementById("overlay");
+burger.onclick = ()=>{
+  menu.classList.toggle("show");
+  overlay.classList.toggle("show");
+};
+overlay.onclick = ()=>{
+  menu.classList.remove("show");
+  overlay.classList.remove("show");
+};
+
+function showAnalyze(){analyzeBox.classList.remove("hidden");historyBox.classList.add("hidden");adminBox.classList.add("hidden");menu.classList.remove("show");overlay.classList.remove("show")}
+function showHistory(){historyBox.classList.remove("hidden");analyzeBox.classList.add("hidden");adminBox.classList.add("hidden");menu.classList.remove("show");overlay.classList.remove("show")}
+function showAdmin(){adminBox.classList.remove("hidden");analyzeBox.classList.add("hidden");historyBox.classList.add("hidden");menu.classList.remove("show");overlay.classList.remove("show")}
+
+/* ===== AUTH ===== */
+function showRegister(){registerBox.classList.toggle("hidden")}
+function register(){
+  const u=ru.value.trim(),p=rp.value.trim();
+  if(!u||!p)return alert("Thiếu thông tin");
+  if(users.find(x=>x.u===u))return alert("Tồn tại");
+  users.push({u,p,role:"user",ok:false});save();alert("Đăng ký xong, chờ duyệt");registerBox.classList.add("hidden");
+}
+function login(){
+  const u=lu.value,p=lp.value;
+  const x=users.find(a=>a.u===u&&a.p===p);
+  if(!x)return alert("Sai");
+  if(x.role==="user"&&!x.ok)return alert("Chưa duyệt");
+  cur=x;
+  loginBox.classList.add("hidden");
+  analyzeBox.classList.remove("hidden");
+  historyBox.classList.remove("hidden");
+  renderHistory();
+  if(x.role==="admin"){
+    document.querySelectorAll(".admin-only").forEach(e=>e.classList.remove("hidden"));
+    showAdmin();
+    renderUsers();
+    renderAdminLog();
+    renderStats();
+  }
+}
+function logout(){location.reload()}
+
+/* ===== ANALYZE ===== */
+function analyze(){
+  const m=md5.value.trim().toLowerCase();
+  if(!/^[a-f0-9]{32}$/.test(m))return alert("MD5 sai");
+
+  let bits=[...m].map(x=>parseInt(x,16).toString(2).padStart(4,"0")).join("");
+  let ones=[...bits].filter(b=>b==="1").length;
+  let zeros=bits.length-ones;
+  let entropy=-(ones/bits.length*Math.log2(ones/bits.length)+zeros/bits.length*Math.log2(zeros/bits.length));
+  let score=Math.floor(entropy*30);
+  let tx=score>=50?"TÀI":"XỈU";
+
+  resultText.innerHTML = tx==="TÀI" ? `<span class="tai">🟢 TÀI</span>` : `<span class="xiu">🔴 XỈU</span>`;
+
+  logs.unshift({t:Date.now(),u:cur.u,md5:m,tx,score,entropy});
+  if(logs.length>500) logs.length=500;
+  localStorage.setItem("logs",JSON.stringify(logs));
+
+  renderHistory();
+  if(cur.role==="admin"){renderAdminLog(); renderStats();}
+}
+
+/* ===== HISTORY ===== */
+function renderHistory(){
+  history.innerHTML=logs.filter(l=>l.u===cur.u).slice(0,20)
+    .map(l=>`${l.md5} → ${l.tx} (Score:${l.score})`).join("<br>");
+}
+
+/* ===== ADMIN ===== */
+function renderUsers(){
+  userList.innerHTML=users.filter(x=>x.role==="user")
+    .map((x,i)=>`${x.u} [${x.ok?"OK":"WAIT"}] <button onclick="users[${i}].ok=true;save();renderUsers()">Duyệt</button>`).join("<br>");
+}
+function renderAdminLog(){
+  adminLog.innerHTML=logs.slice(0,50).map(l=>`${l.u} | ${l.md5} → <span class="${l.tx==='TÀI'?'tai':'xiu'}">${l.tx}</span> (Score:${l.score})`).join("<br>");
+}
+function renderStats(){
+  if(!cur || cur.role!=="admin") return;
+  if(logs.length===0){ statsBox.innerHTML="Chưa có dữ liệu MD5"; return; }
+  const tai=logs.filter(l=>l.tx==="TÀI").length;
+  const xiu=logs.filter(l=>l.tx==="XỈU").length;
+  statsBox.innerHTML=`Tổng MD5: ${logs.length} | 🟢 TÀI: ${tai} | 🔴 XỈU: ${xiu}`;
+}
+
+/* ===== SAVE ===== */
+function save(){localStorage.setItem("users",JSON.stringify(users));renderUsers()}
+</script>
+
+</body>
+</html>
